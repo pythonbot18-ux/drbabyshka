@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=yes">
+    <title>Мемори</title>
+    <style>
+        /* ===== Общие сбросы и база ===== */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        body {
+            min-height: 100vh;
+            background: radial-gradient(circle at 20% 30%, #fff0e0, #fad6c0);
+            font-family: 'Segoe UI', 'Arial', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+            margin: 0;
+        }
+        #app {
+            width: 100%;
+            max-width: 720px;
+            background: rgba(255, 245, 235, 0.7);
+            backdrop-filter: blur(12px);
+            border-radius: 80px 80px 50px 50px;
+            padding: 30px 20px 40px;
+            box-shadow: 0 30px 50px rgba(160, 80, 40, 0.25), 0 0 0 3px #ffc8a2 inset, 0 0 0 6px #ffdbb5 inset;
+            text-align: center;
+            position: relative;
+            min-height: 580px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: box-shadow 0.3s;
+        }
+
+        /* ===== Экраны ===== */
+        .screen {
+            display: none;
+            width: 100%;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            animation: fadeIn 0.5s ease;
+        }
+        .screen.active {
+            display: flex;
+        }
+        @keyframes fadeIn {
+            0% { opacity: 0; transform: scale(0.96); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        /* ===== Кнопки ===== */
+        .btn {
+            background: linear-gradient(145deg, #ffb07c, #f58a5c);
+            border: none;
+            border-radius: 60px;
+            padding: 18px 44px;
+            font-size: 30px;
+            font-weight: bold;
+            color: #3d2010;
+            box-shadow: 0 8px 0 #a55d3a, 0 8px 20px rgba(180, 80, 30, 0.3);
+            cursor: pointer;
+            transition: all 0.08s ease;
+            touch-action: manipulation;
+            margin-top: 20px;
+            letter-spacing: 0.5px;
+            min-width: 200px;
+            border: 2px solid #ffddc0;
+        }
+        .btn:active {
+            transform: translateY(6px);
+            box-shadow: 0 2px 0 #a55d3a;
+        }
+        .btn-secondary {
+            background: #fad6c0;
+            box-shadow: 0 6px 0 #b88a6e, 0 6px 16px rgba(0,0,0,0.15);
+            color: #3d2010;
+            border-color: #eac0a8;
+        }
+
+        /* ===== ЭКРАН 1: СЕРДЦЕ ===== */
+        #heart-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 10px 0;
+            width: 100%;
+        }
+        #heart-wrapper {
+            position: relative;
+            display: inline-block;
+            padding: 20px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, rgba(255,200,180,0.3), transparent 70%);
+        }
+        #heart {
+            font-size: 150px;
+            line-height: 1;
+            cursor: pointer;
+            touch-action: none;
+            transition: transform 0.1s ease, color 0.2s, text-shadow 0.2s;
+            color: #e63946;
+            text-shadow: 0 0 30px rgba(230, 57, 70, 0.3);
+            position: relative;
+            z-index: 2;
+        }
+        #heart.shake {
+            animation: shake 0.15s infinite alternate;
+        }
+        @keyframes shake {
+            0% { transform: rotate(-4deg) scale(1.02); }
+            100% { transform: rotate(4deg) scale(1.02); }
+        }
+        #heart.pressed {
+            color: #ff1744;
+            text-shadow: 0 0 50px #ff1744, 0 0 100px #ff6f7a;
+            transform: scale(0.85);
+        }
+        #heart.explode {
+            animation: explodeAnim 0.7s forwards;
+        }
+        @keyframes explodeAnim {
+            0% { transform: scale(0.85); opacity: 1; }
+            40% { transform: scale(3); opacity: 0.8; }
+            100% { transform: scale(0); opacity: 0; }
+        }
+
+        /* Шкала прогресса */
+        #progress-ring {
+            width: 180px;
+            height: 180px;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 1;
+        }
+        #progress-ring circle {
+            fill: none;
+            stroke-width: 10;
+            stroke-linecap: round;
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+            transition: stroke-dashoffset 0.1s linear;
+        }
+        .progress-bg {
+            stroke: rgba(200, 120, 80, 0.2);
+        }
+        .progress-fg {
+            stroke: #ff6f5e;
+            filter: drop-shadow(0 0 8px #ff3d2b);
+            stroke-dasharray: 502;
+            stroke-dashoffset: 502;
+        }
+
+        /* Частицы вокруг сердца */
+        .glow-particle {
+            position: absolute;
+            border-radius: 50%;
+            background: radial-gradient(circle, #ffb07c, transparent 70%);
+            opacity: 0;
+            pointer-events: none;
+            animation: glowPulse 1.2s infinite alternate;
+            z-index: 0;
+        }
+        @keyframes glowPulse {
+            0% { opacity: 0.2; transform: scale(0.6); }
+            100% { opacity: 0.8; transform: scale(1.2); }
+        }
+
+        .heart-hint {
+            font-size: 28px;
+            color: #4d2e1b;
+            background: rgba(255, 235, 215, 0.8);
+            padding: 10px 30px;
+            border-radius: 50px;
+            backdrop-filter: blur(4px);
+            font-weight: 500;
+            margin-top: 20px;
+            border: 2px solid #ffb07c;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+        .heart-timer {
+            font-size: 28px;
+            font-weight: bold;
+            color: #a64b2a;
+            margin-top: 8px;
+            min-height: 44px;
+            background: rgba(255,240,220,0.6);
+            padding: 4px 24px;
+            border-radius: 40px;
+            backdrop-filter: blur(2px);
+        }
+
+        /* ===== ЭКРАН 2: ПОЗДРАВЛЕНИЕ ===== */
+        #congrats-text {
+            font-size: 34px;
+            line-height: 1.5;
+            color: #3d2010;
+            background: rgba(255, 245, 230, 0.85);
+            padding: 30px 24px;
+            border-radius: 70px;
+            max-width: 92%;
+            backdrop-filter: blur(4px);
+            border: 3px solid #ffb07c;
+            box-shadow: 0 12px 30px rgba(180, 80, 30, 0.15);
+            margin: 10px 0;
+        }
+        #congrats-text p {
+            margin: 8px 0;
+        }
+
+        /* ===== ПРАВИЛА ===== */
+        #rules-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.35);
+            backdrop-filter: blur(8px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+        }
+        #rules-overlay.active {
+            display: flex;
+        }
+        #rules-box {
+            background: #fffaf0;
+            border-radius: 70px;
+            padding: 40px 30px 35px;
+            max-width: 520px;
+            width: 92%;
+            box-shadow: 0 30px 70px rgba(0,0,0,0.4);
+            border: 4px solid #ffb07c;
+            text-align: center;
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.7); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        #rules-box h2 {
+            font-size: 38px;
+            color: #4d2e1b;
+            margin-bottom: 12px;
+        }
+        #rules-box p {
+            font-size: 28px;
+            line-height: 1.4;
+            color: #3d2010;
+            margin: 12px 0;
+        }
+        #rules-box .btn {
+            margin-top: 18px;
+        }
+
+        /* ===== ВЫБОР СЛОЖНОСТИ ===== */
+        #screen-select h2 {
+            font-size: 38px;
+            color: #4d2e1b;
+            margin-bottom: 16px;
+            background: rgba(255,235,215,0.6);
+            padding: 8px 30px;
+            border-radius: 60px;
+            backdrop-filter: blur(2px);
+        }
+        .select-grid {
+            display: flex;
+            gap: 24px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-top: 10px;
+        }
+        .select-btn {
+            background: linear-gradient(145deg, #ffdbb5, #f5c8a0);
+            border: 4px solid #b06d48;
+            border-radius: 60px;
+            padding: 20px 40px;
+            font-size: 38px;
+            font-weight: bold;
+            color: #3d2010;
+            cursor: pointer;
+            transition: 0.1s;
+            min-width: 110px;
+            box-shadow: 0 8px 0 #b06d48, 0 8px 20px rgba(0,0,0,0.1);
+        }
+        .select-btn:active {
+            transform: translateY(6px);
+            box-shadow: 0 2px 0 #b06d48;
+        }
+
+        /* ===== ИГРОВОЕ ПОЛЕ ===== */
+        #game-board {
+            display: grid;
+            gap: 16px;
+            justify-content: center;
+            margin: 12px 0;
+            width: 100%;
+            max-width: 620px;
+            padding: 0 6px;
+        }
+        .card {
+            aspect-ratio: 1 / 1;
+            background: #f7d9c4;
+            border-radius: 24px;
+            box-shadow: 0 8px 0 #b88a6e, 0 8px 20px rgba(0,0,0,0.15);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 70px;
+            transition: all 0.15s ease;
+            border: 4px solid #e6bfa5;
+            position: relative;
+            transform-style: preserve-3d;
+            min-height: 90px;
+            min-width: 90px;
+        }
+        .card .front, .card .back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .card .front {
+            background: #f7d9c4;
+            transform: rotateY(0deg);
+            border-radius: 20px;
+        }
+        .card .back {
+            background: #ffb07c;
+            transform: rotateY(180deg);
+            font-size: 50px;
+            color: #4d2e1b;
+            box-shadow: inset 0 0 0 4px #e6956b;
+            border-radius: 20px;
+        }
+        .card .back::after {
+            content: "❓";
+            font-weight: bold;
+            opacity: 0.7;
+            font-size: 50px;
+        }
+        .card.flipped {
+            transform: rotateY(180deg);
+        }
+        .card.matched {
+            transform: rotateY(180deg);
+            cursor: default;
+            box-shadow: 0 4px 0 #6fa85a, 0 8px 16px rgba(0,0,0,0.1);
+            border-color: #6fa85a;
+        }
+        .card.matched .back {
+            background: #a8d08d;
+        }
+        .card:active:not(.flipped):not(.matched) {
+            transform: scale(0.95);
+        }
+
+        /* ===== ЭКРАН ПОБЕДЫ ===== */
+        #win-text {
+            font-size: 40px;
+            color: #3d2010;
+            background: rgba(255, 245, 230, 0.9);
+            padding: 24px 30px;
+            border-radius: 70px;
+            border: 3px solid #ffb07c;
+            box-shadow: 0 12px 30px rgba(180,80,30,0.15);
+        }
+
+        /* ===== АНИМАЦИИ ЧАСТИЦ ===== */
+        .particle {
+            position: fixed;
+            pointer-events: none;
+            font-size: 34px;
+            animation: particleFly 1s ease-out forwards;
+            z-index: 300;
+        }
+        @keyframes particleFly {
+            0% { opacity: 1; transform: translate(0,0) scale(1) rotate(0deg); }
+            100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(0.1) rotate(720deg); }
+        }
+        .confetti {
+            position: fixed;
+            pointer-events: none;
+            font-size: 32px;
+            animation: confettiFall 2.5s ease-in forwards;
+            z-index: 150;
+        }
+        @keyframes confettiFall {
+            0% { opacity: 1; transform: translateY(-40px) rotate(0deg); }
+            100% { opacity: 0; transform: translateY(calc(100vh + 80px)) rotate(720deg); }
+        }
+
+        /* ===== ПОДПИСЬ "ОТ ЕГОРА" ===== */
+        #signature {
+            position: fixed;
+            bottom: 16px;
+            right: 24px;
+            font-size: 22px;
+            color: #5a3e2b;
+            background: rgba(255, 245, 230, 0.7);
+            backdrop-filter: blur(4px);
+            padding: 6px 20px;
+            border-radius: 40px;
+            border: 2px solid #ffb07c;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+            z-index: 50;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+        @media (max-width: 550px) {
+            #signature { font-size: 18px; padding: 4px 16px; bottom: 10px; right: 14px; }
+        }
+
+        /* ===== АДАПТИВ ===== */
+        @media (max-width: 550px) {
+            #app { padding: 20px 14px 30px; border-radius: 50px; }
+            #heart { font-size: 110px; }
+            #progress-ring { width: 140px; height: 140px; }
+            #progress-ring circle { stroke-width: 8; }
+            .progress-fg { stroke-dasharray: 377; }
+            .heart-hint { font-size: 22px; padding: 6px 20px; }
+            .heart-timer { font-size: 22px; }
+            #congrats-text { font-size: 26px; padding: 20px 16px; }
+            .btn { font-size: 24px; padding: 14px 30px; min-width: 160px; }
+            #rules-box p { font-size: 22px; }
+            #rules-box h2 { font-size: 30px; }
+            .select-btn { font-size: 30px; padding: 14px 28px; min-width: 80px; }
+            .card { font-size: 50px; min-height: 70px; min-width: 70px; border-radius: 18px; }
+            #game-board { gap: 12px; }
+            #win-text { font-size: 30px; padding: 18px 20px; }
+        }
+        @media (max-width: 400px) {
+            #heart { font-size: 80px; }
+            #progress-ring { width: 110px; height: 110px; }
+            #progress-ring circle { stroke-width: 6; }
+            .progress-fg { stroke-dasharray: 283; }
+            .heart-hint { font-size: 18px; }
+            .heart-timer { font-size: 18px; }
+            #congrats-text { font-size: 22px; }
+            .btn { font-size: 20px; padding: 12px 20px; min-width: 120px; }
+            #rules-box p { font-size: 18px; }
+            .select-btn { font-size: 24px; padding: 10px 20px; min-width: 60px; }
+            .card { font-size: 38px; min-height: 60px; min-width: 60px; }
+            #game-board { gap: 8px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+
+        <!-- ЭКРАН 1: Сердце -->
+        <div id="screen-heart" class="screen active">
+            <div id="heart-container">
+                <div id="heart-wrapper">
+                    <svg id="progress-ring" viewBox="0 0 180 180">
+                        <circle class="progress-bg" cx="90" cy="90" r="80" />
+                        <circle class="progress-fg" cx="90" cy="90" r="80" />
+                    </svg>
+                    <div id="heart" role="button" aria-label="Зажми сердце">❤️</div>
+                    <div class="glow-particle" style="width:200px;height:200px;top:-10px;left:-10px;animation-delay:0s;"></div>
+                    <div class="glow-particle" style="width:140px;height:140px;top:20px;left:20px;animation-delay:0.3s;"></div>
+                    <div class="glow-particle" style="width:100px;height:100px;top:40px;left:40px;animation-delay:0.6s;"></div>
+                </div>
+                <div class="heart-hint">Зажми сердце</div>
+                <div id="heart-timer" class="heart-timer"></div>
+            </div>
+        </div>
+
+        <!-- ЭКРАН 2: Поздравление -->
+        <div id="screen-congrats" class="screen">
+            <div id="congrats-text">
+                <p>С днём рождения!</p>
+                <p>Пусть этот день подарит тебе улыбки и приятные сюрпризы.</p>
+                <p>Желаю здоровья, бодрости и душевного тепла!</p>
+            </div>
+            <button class="btn" id="btn-play">Играть</button>
+        </div>
+
+        <!-- ЭКРАН 3: Выбор сложности -->
+        <div id="screen-select" class="screen">
+            <h2>Выбери сложность</h2>
+            <div class="select-grid">
+                <button class="select-btn" data-count="8">8</button>
+                <button class="select-btn" data-count="12">12</button>
+                <button class="select-btn" data-count="16">16</button>
+            </div>
+        </div>
+
+        <!-- ЭКРАН 4: Игра -->
+        <div id="screen-game" class="screen">
+            <div id="game-board"></div>
+            <button class="btn btn-secondary" id="btn-restart" style="margin-top:20px;">↻ Сыграть ещё</button>
+        </div>
+
+        <!-- ЭКРАН 5: Победа -->
+        <div id="screen-win" class="screen">
+            <div id="win-text">🎉 Поздравляю!<br>Все пары найдены!</div>
+            <button class="btn" id="btn-win-restart">Играть снова</button>
+        </div>
+
+    </div>
+
+    <!-- Модальное окно правил -->
+    <div id="rules-overlay">
+        <div id="rules-box">
+            <h2>📖 Правила</h2>
+            <p>Найди все пары одинаковых карточек.<br>Переворачивай по две карты и запоминай.<br>Когда найдёшь все пары — ты победила!</p>
+            <button class="btn" id="btn-rules-ok">Поняла, начать!</button>
+        </div>
+    </div>
+
+    <!-- Подпись "от Егора" -->
+    <div id="signature">от Егора</div>
+
+    <script>
+        (function() {
+            'use strict';
+
+            // ---------- Элементы ----------
+            const screens = {
+                heart: document.getElementById('screen-heart'),
+                congrats: document.getElementById('screen-congrats'),
+                select: document.getElementById('screen-select'),
+                game: document.getElementById('screen-game'),
+                win: document.getElementById('screen-win'),
+            };
+            const heart = document.getElementById('heart');
+            const heartTimer = document.getElementById('heart-timer');
+            const progressFg = document.querySelector('.progress-fg');
+            const btnPlay = document.getElementById('btn-play');
+            const selectBtns = document.querySelectorAll('.select-btn');
+            const gameBoard = document.getElementById('game-board');
+            const btnRestart = document.getElementById('btn-restart');
+            const btnWinRestart = document.getElementById('btn-win-restart');
+            const rulesOverlay = document.getElementById('rules-overlay');
+            const btnRulesOk = document.getElementById('btn-rules-ok');
+
+            // ---------- Состояния сердца ----------
+            let isHolding = false;
+            let holdInterval = null;
+            let holdStartTime = 0;
+            let progress = 0;
+
+            // ---------- Игровые переменные ----------
+            let cardCount = 8;
+            let cardsData = [];
+            let openCards = [];
+            let matchedPairs = 0;
+            let totalPairs = 0;
+            let isLocked = false;
+            let timeoutId = null;
+
+            const EMOJIS = ['🎂', '🎈', '🎉', '🎁', '🥳', '🎊', '🕯️', '🍰', '🌸', '🌺', '🍬', '🍭', '🧁', '🎀', '✨', '🌟'];
+
+            // ---------- Функции экранов ----------
+            function showScreen(id) {
+                Object.values(screens).forEach(el => el.classList.remove('active'));
+                document.getElementById(id).classList.add('active');
+            }
+
+            // ---------- Сердце: логика зажатия ----------
+            function resetHeart() {
+                if (holdInterval) clearInterval(holdInterval);
+                isHolding = false;
+                heart.classList.remove('shake', 'pressed', 'explode');
+                heartTimer.textContent = '';
+                progress = 0;
+                updateProgress(0);
+                heart.style.pointerEvents = 'auto';
+            }
+
+            function updateProgress(value) {
+                const circumference = 502;
+                const offset = circumference - value * circumference;
+                progressFg.style.strokeDashoffset = offset;
+            }
+
+            function startHold(e) {
+                e.preventDefault();
+                if (isHolding) return;
+                resetHeart();
+                isHolding = true;
+                heart.classList.add('pressed', 'shake');
+                holdStartTime = Date.now();
+                let elapsed = 0;
+                holdInterval = setInterval(() => {
+                    elapsed = (Date.now() - holdStartTime) / 1000;
+                    if (elapsed >= 3) {
+                        clearInterval(holdInterval);
+                        holdInterval = null;
+                        heart.classList.remove('pressed', 'shake');
+                        heart.classList.add('explode');
+                        heart.style.pointerEvents = 'none';
+                        createExplosion(heart);
+                        heartTimer.textContent = '✨ 3 сек! ✨';
+                        setTimeout(() => {
+                            showScreen('screen-congrats');
+                            launchConfetti(40);
+                        }, 600);
+                    } else {
+                        const pct = Math.min(elapsed / 3, 1);
+                        updateProgress(pct);
+                        heartTimer.textContent = Math.floor(elapsed) + ' сек';
+                    }
+                }, 100);
+            }
+
+            function endHold(e) {
+                e.preventDefault();
+                if (!isHolding) return;
+                clearInterval(holdInterval);
+                if (!heart.classList.contains('explode')) {
+                    heart.classList.remove('pressed', 'shake');
+                    heartTimer.textContent = '❌ Сброшено, попробуй снова';
+                    updateProgress(0);
+                    setTimeout(() => { heartTimer.textContent = ''; }, 1500);
+                }
+                isHolding = false;
+            }
+
+            // ---------- Взрыв частиц ----------
+            function createExplosion(element) {
+                const rect = element.getBoundingClientRect();
+                const cx = rect.left + rect.width/2;
+                const cy = rect.top + rect.height/2;
+                const symbols = ['❤️','💖','💗','💓','✨','🌟','🎈','🎉','🎊','💥'];
+                for (let i = 0; i < 50; i++) {
+                    const p = document.createElement('div');
+                    p.className = 'particle';
+                    p.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+                    const angle = Math.random() * 2 * Math.PI;
+                    const dist = 120 + Math.random() * 250;
+                    const tx = Math.cos(angle) * dist;
+                    const ty = Math.sin(angle) * dist - 60;
+                    p.style.setProperty('--tx', tx + 'px');
+                    p.style.setProperty('--ty', ty + 'px');
+                    p.style.left = cx + 'px';
+                    p.style.top = cy + 'px';
+                    p.style.fontSize = (24 + Math.random() * 40) + 'px';
+                    document.body.appendChild(p);
+                    setTimeout(() => p.remove(), 1200);
+                }
+            }
+
+            // ---------- Конфетти ----------
+            function launchConfetti(count = 50) {
+                const emojis = ['🎉','🎊','✨','🌟','🎈','🎁','🥳','🎀','🌸','🌺'];
+                for (let i = 0; i < count; i++) {
+                    setTimeout(() => {
+                        const c = document.createElement('div');
+                        c.className = 'confetti';
+                        c.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+                        c.style.left = Math.random() * 100 + 'vw';
+                        c.style.top = '-30px';
+                        c.style.fontSize = (24 + Math.random() * 36) + 'px';
+                        c.style.animationDuration = (2 + Math.random() * 2.5) + 's';
+                        c.style.transform = `rotate(${Math.random()*360}deg)`;
+                        document.body.appendChild(c);
+                        setTimeout(() => c.remove(), 4000);
+                    }, i * 70);
+                }
+            }
+
+            // ---------- Обработчики сердца ----------
+            heart.addEventListener('mousedown', startHold);
+            heart.addEventListener('mouseup', endHold);
+            heart.addEventListener('mouseleave', endHold);
+            heart.addEventListener('touchstart', startHold, { passive: false });
+            heart.addEventListener('touchend', endHold, { passive: false });
+            heart.addEventListener('touchcancel', endHold, { passive: false });
+
+            // ---------- Кнопка "Играть" после поздравления ----------
+            btnPlay.addEventListener('click', () => {
+                rulesOverlay.classList.add('active');
+            });
+
+            // ---------- Правила: кнопка "Поняла" ----------
+            btnRulesOk.addEventListener('click', () => {
+                rulesOverlay.classList.remove('active');
+                showScreen('screen-select');
+            });
+
+            // ---------- Выбор сложности ----------
+            selectBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    cardCount = parseInt(btn.dataset.count, 10);
+                    startGame(cardCount);
+                });
+            });
+
+            // ---------- Запуск игры ----------
+            function startGame(count) {
+                const pairCount = count / 2;
+                const used = EMOJIS.slice(0, pairCount);
+                let deck = [];
+                used.forEach(e => deck.push(e, e));
+                for (let i = deck.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [deck[i], deck[j]] = [deck[j], deck[i]];
+                }
+                cardsData = deck;
+                totalPairs = pairCount;
+                matchedPairs = 0;
+                openCards = [];
+                isLocked = false;
+                if (timeoutId) clearTimeout(timeoutId);
+
+                renderBoard(deck);
+                showScreen('screen-game');
+            }
+
+            function renderBoard(deck) {
+                const size = Math.sqrt(deck.length);
+                gameBoard.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+                gameBoard.innerHTML = '';
+                deck.forEach((emoji, idx) => {
+                    const card = document.createElement('div');
+                    card.className = 'card';
+                    card.dataset.index = idx;
+                    card.dataset.emoji = emoji;
+                    card.innerHTML = `
+                        <div class="front"></div>
+                        <div class="back">${emoji}</div>
+                    `;
+                    card.addEventListener('click', () => cardClick(card));
+                    gameBoard.appendChild(card);
+                });
+            }
+
+            // ---------- Логика игры ----------
+            function cardClick(card) {
+                if (isLocked) return;
+                if (card.classList.contains('flipped') || card.classList.contains('matched')) return;
+                if (openCards.length >= 2) return;
+
+                card.classList.add('flipped');
+                openCards.push(card);
+
+                if (openCards.length === 2) {
+                    isLocked = true;
+                    const c1 = openCards[0];
+                    const c2 = openCards[1];
+                    if (c1.dataset.emoji === c2.dataset.emoji) {
+                        c1.classList.add('matched');
+                        c2.classList.add('matched');
+                        matchedPairs++;
+                        openCards = [];
+                        isLocked = false;
+                        if (matchedPairs === totalPairs) {
+                            setTimeout(() => {
+                                showWinScreen();
+                            }, 400);
+                        }
+                    } else {
+                        timeoutId = setTimeout(() => {
+                            c1.classList.remove('flipped');
+                            c2.classList.remove('flipped');
+                            openCards = [];
+                            isLocked = false;
+                            timeoutId = null;
+                        }, 800);
+                    }
+                }
+            }
+
+            function showWinScreen() {
+                showScreen('screen-win');
+                launchConfetti(70);
+                setTimeout(() => launchConfetti(50), 600);
+            }
+
+            // ---------- Кнопки рестарта ----------
+            function restartFlow() {
+                if (timeoutId) clearTimeout(timeoutId);
+                showScreen('screen-select');
+            }
+            btnRestart.addEventListener('click', restartFlow);
+            btnWinRestart.addEventListener('click', () => {
+                showScreen('screen-select');
+            });
+
+            // ---------- Закрытие правил по клику вне окна ----------
+            rulesOverlay.addEventListener('click', (e) => {
+                if (e.target === rulesOverlay) {
+                    rulesOverlay.classList.remove('active');
+                }
+            });
+
+            // ---------- Защита от скролла при зажатии ----------
+            document.addEventListener('touchmove', (e) => {
+                if (isHolding) e.preventDefault();
+            }, { passive: false });
+
+            // ---------- Старт ----------
+            // экран сердца активен
+
+        })();
+    </script>
+</body>
+</html>
